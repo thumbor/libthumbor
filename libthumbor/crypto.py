@@ -42,8 +42,8 @@ class CryptoURL:
     def generate(self, **options: Unpack[UrlOptions]) -> str:
         """Generates an encrypted URL with the specified options"""
 
-        unknown = sorted(options.keys() - KNOWN_OPTIONS)
-        if unknown:
+        if not KNOWN_OPTIONS.issuperset(options):
+            unknown = sorted(options.keys() - KNOWN_OPTIONS)
             warnings.warn(
                 f"Ignoring unknown thumbor URL options: {', '.join(unknown)}. "
                 "Unknown options will raise an error in libthumbor 3.0.",

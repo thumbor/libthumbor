@@ -16,13 +16,13 @@ import re
 import sys
 import warnings
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
 from types import FrameType
-from typing import Any, ClassVar, Required, TypedDict, TypeGuard, Unpack
+from typing import Any, ClassVar, NamedTuple, Required, TypedDict, TypeGuard, Unpack
 
 AVAILABLE_HALIGN = ["left", "center", "right"]
 AVAILABLE_VALIGN = ["top", "middle", "bottom"]
 CROP_ALIASES = ("crop_left", "crop_top", "crop_right", "crop_bottom")
+OPTION_ALIASES = frozenset(("horizontal_flip", "vertical_flip", *CROP_ALIASES))
 KNOWN_OPTIONS = frozenset(
     (
         "image_url",
@@ -112,7 +112,7 @@ def _is_digits(value: object) -> TypeGuard[str]:
 
 
 def _is_integer(value: object) -> TypeGuard[numbers.Integral]:
-    return isinstance(value, numbers.Integral) and not isinstance(value, bool)
+    return isinstance(value, (int, numbers.Integral)) and not isinstance(value, bool)
 
 
 def _is_signed_digits(value: object) -> TypeGuard[str]:
@@ -215,8 +215,7 @@ def _check_alignment(halign: str, valign: str) -> None:
         )
 
 
-@dataclass(frozen=True)
-class _Path:  # pylint: disable=too-many-instance-attributes
+class _Path(NamedTuple):
     """The options part of a thumbor path, one field per segment of its regex.
 
     CryptoURL, Url.generate_options and Url.parse_decrypted all go through it,
@@ -238,7 +237,11 @@ class _Path:  # pylint: disable=too-many-instance-attributes
     filters: str | None = None
 
     def segments(self) -> list[str]:
-        parts = [name for name in ("debug", "meta") if getattr(self, name)]
+        parts = []
+        if self.debug:
+            parts.append("debug")
+        if self.meta:
+            parts.append("meta")
         if self.trim is not None:
             parts.append(f"trim:{self.trim}" if self.trim else "trim")
         if self.crop is not None:
@@ -250,11 +253,10 @@ class _Path:  # pylint: disable=too-many-instance-attributes
             width = f"{'-' if self.horizontal_flip else ''}{self.width}"
             height = f"{'-' if self.vertical_flip else ''}{self.height}"
             parts.append(f"{width}x{height}")
-        parts.extend(
-            segment
-            for segment, default in ((self.halign, "center"), (self.valign, "middle"))
-            if segment != default
-        )
+        if self.halign != "center":
+            parts.append(self.halign)
+        if self.valign != "middle":
+            parts.append(self.valign)
         if self.smart:
             parts.append("smart")
         if self.filters:
@@ -262,8 +264,10 @@ class _Path:  # pylint: disable=too-many-instance-attributes
         return parts
 
 
-def _resolve_aliases(options: Mapping[str, Any]) -> dict[str, Any]:
+def _resolve_aliases(options: Mapping[str, Any]) -> Mapping[str, Any]:
     """Maps the Url.generate_options names, which thumbor-url passes, onto ours."""
+    if OPTION_ALIASES.isdisjoint(options):
+        return options
     options = dict(options)
     if read_flag(options, "horizontal_flip"):
         options["flip"] = True
