@@ -11,10 +11,13 @@
 
 import hashlib
 import numbers
+import os
 import re
+import sys
 import warnings
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
+from types import FrameType
 from typing import Any, ClassVar, Required, TypedDict, TypeGuard, Unpack
 
 AVAILABLE_HALIGN = ["left", "center", "right"]
@@ -368,8 +371,28 @@ def plain_image_url(**options: Unpack[UrlOptions]) -> str:
     return "/".join(url_parts)
 
 
+PACKAGE_DIR = os.path.join(os.path.dirname(__file__), "")
+
+
+def _warn_deprecated(message: str) -> None:
+    """Warns at the first caller outside libthumbor, whichever composer it used."""
+    # warnings.warn(skip_file_prefixes=...) does this from Python 3.12 on.
+    stacklevel = 1
+    frame: FrameType | None = sys._getframe()  # pylint: disable=protected-access
+    while frame is not None and frame.f_code.co_filename.startswith(PACKAGE_DIR):
+        stacklevel += 1
+        frame = frame.f_back
+    warnings.warn(message, DeprecationWarning, stacklevel=stacklevel)
+
+
 def get_url_parts(**options: Unpack[UrlOptions]) -> list[str]:
-    if not options.get("image_url"):
+    image_url = options.get("image_url")
+    if image_url == "":
+        _warn_deprecated(
+            "An empty image_url is deprecated and will raise an error in "
+            "libthumbor 4.0."
+        )
+    elif not image_url:
         raise ValueError("The image_url argument is mandatory.")
 
     return _build_path(options, _fit_in).segments()
