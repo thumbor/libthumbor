@@ -138,6 +138,28 @@ def test_unknown_options_are_ignored_with_a_deprecation_warning():
     assert record[0].filename == __file__
 
 
+def test_empty_image_url_is_signed_with_a_deprecation_warning():
+    crypto = CryptoURL(KEY)
+
+    with pytest.warns(DeprecationWarning, match="empty image_url") as record:
+        url = crypto.generate(image_url="", width=300)
+
+    assert url == "/F3EZH3jBdmdSBoZmTJ4WkFpENL8=/300x0/"
+    assert [warning.filename for warning in record] == [__file__]
+
+
+def test_empty_image_url_warning_points_at_the_caller_of_every_method():
+    crypto = CryptoURL(KEY)
+
+    with pytest.warns(DeprecationWarning, match="empty image_url") as record:
+        unsafe = crypto.generate(image_url="", width=300, unsafe=True)
+        signed = crypto.generate_new({"image_url": ""})
+
+    assert unsafe == "unsafe/300x0/"
+    assert signed == "/lQ2oiYUk0GXxFzoVHiq3yPpPzQA=/"
+    assert [warning.filename for warning in record] == [__file__, __file__]
+
+
 def test_known_options_are_the_keys_of_url_options():
     keys = UrlOptions.__required_keys__ | UrlOptions.__optional_keys__
 

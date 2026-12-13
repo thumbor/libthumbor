@@ -10,11 +10,12 @@
 import hashlib
 import numbers
 import re
+import types
 from unittest import TestCase, mock
 
 import pytest
 
-from libthumbor.url import Url, plain_image_url, unsafe_url, url_for
+from libthumbor.url import Url, get_url_parts, plain_image_url, unsafe_url, url_for
 
 IMAGE_URL = "my.server.com/some/path/to/image.jpg"
 IMAGE_MD5 = "84996242f65a4d864aceb125e1c4c5ba"
@@ -754,10 +755,46 @@ def test_invalid_filters():
         plain_image_url(filters=5, image_url=IMAGE_URL)
 
 
-def test_empty_image_url():
-    for image_url in ("", None):
+def test_missing_image_url():
+    for image_url in (None, 0):
         with pytest.raises(ValueError, match="image_url argument is mandatory"):
             plain_image_url(image_url=image_url)
+
+
+def test_empty_image_url_is_deprecated():
+    with pytest.warns(DeprecationWarning, match="empty image_url") as record:
+        url = plain_image_url(width=300, image_url="")
+
+    assert url == "300x0/"
+    assert [warning.filename for warning in record] == [__file__]
+
+
+@pytest.mark.parametrize(
+    "composer, expected",
+    [
+        (get_url_parts, ["300x0"]),
+        (unsafe_url, "unsafe/300x0/"),
+        (url_for, "300x0/d41d8cd98f00b204e9800998ecf8427e"),
+    ],
+)
+def test_empty_image_url_warning_points_at_the_caller(composer, expected):
+    with pytest.warns(DeprecationWarning) as record:
+        result = composer(width=300, image_url="")
+
+    assert result == expected
+    assert "empty image_url" in str(record[-1].message)
+    assert {warning.filename for warning in record} == {__file__}
+
+
+def test_empty_image_url_from_a_caller_whose_module_has_no_name():
+    def compose():
+        return plain_image_url(image_url="")
+
+    caller = types.FunctionType(
+        compose.__code__, {"plain_image_url": plain_image_url, "__name__": None}
+    )
+
+    assert caller() == ""
 
 
 def test_only_one_fit_in_variant():
