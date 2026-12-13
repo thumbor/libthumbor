@@ -112,11 +112,15 @@ def _is_integer(value: object) -> TypeGuard[numbers.Integral]:
     return isinstance(value, numbers.Integral) and not isinstance(value, bool)
 
 
+def _is_signed_digits(value: object) -> TypeGuard[str]:
+    return isinstance(value, str) and _is_digits(value.removeprefix("-"))
+
+
 def _dimension(options: Mapping[str, Any], name: str) -> int | str:
     value: object = options.get(name)
-    if value is None:
+    if value is None or value == "":
         return 0
-    if _is_integer(value) or _is_digits(value):
+    if _is_integer(value) or _is_signed_digits(value):
         return int(value)
     if value == "orig":
         return "orig"
@@ -168,11 +172,14 @@ def _trim(trim: object) -> str | None:
         return ""
     if isinstance(trim, str):
         body = trim
+    elif _is_integer(trim):
+        body = str(int(trim))
     elif isinstance(trim, (tuple, list)) and len(trim) == 2:
         body = ":".join(str(bit) for bit in trim if bit)
     else:
         raise ValueError(
-            "The trim option must be True, a string or a (position, tolerance) pair."
+            "The trim option must be True, a string, a tolerance or a "
+            "(position, tolerance) pair."
         )
     if body and not TRIM_PATTERN.fullmatch(body):
         raise ValueError(

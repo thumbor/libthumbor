@@ -428,6 +428,13 @@ def test_a_negative_dimension_means_flipped():
     assert url == f"300x0/{IMAGE_URL}"
 
 
+def test_a_negative_dimension_as_a_string_means_flipped():
+    url = plain_image_url(width="-300", height="-200", image_url=IMAGE_URL)
+    assert url == f"-300x-200/{IMAGE_URL}"
+    url = plain_image_url(width="-300", flip=True, image_url=IMAGE_URL)
+    assert url == f"300x0/{IMAGE_URL}"
+
+
 def test_horizontal_and_vertical_flip_are_aliases_of_flip_and_flop():
     url = plain_image_url(
         horizontal_flip=True, vertical_flip=True, width=300, image_url=IMAGE_URL
@@ -629,13 +636,19 @@ def test_trim_without_position_or_tolerance():
 
 def test_every_trim_form_is_read_by_thumbor():
     regex = re.compile(Url.regex(has_unsafe_or_hash=False))
-    for trim in (True, "top-left", "15", ("bottom-right", 10), (None, 15)):
+    for trim in (True, "top-left", "15", 15, ("bottom-right", 10), (None, 15)):
         url = plain_image_url(trim=trim, image_url=IMAGE_URL)
         assert regex.match(url)["trim"] == url.split("/", maxsplit=1)[0]
 
 
+def test_trim_tolerance_as_an_integer():
+    url = plain_image_url(trim=15, image_url=IMAGE_URL)
+    assert url == f"trim:15/{IMAGE_URL}"
+    assert plain_image_url(trim=1, image_url=IMAGE_URL) == f"trim:1/{IMAGE_URL}"
+
+
 def test_invalid_trim():
-    for trim in ("x", "trim:top-left", 5):
+    for trim in ("x", "trim:top-left", -5, 1.5):
         with pytest.raises(ValueError):
             plain_image_url(trim=trim, image_url=IMAGE_URL)
 
@@ -648,6 +661,14 @@ def test_falsy_trim_is_ignored():
 def test_none_dimension_counts_as_zero():
     url = plain_image_url(width=None, height=200, image_url=IMAGE_URL)
     assert url == f"0x200/{IMAGE_URL}"
+
+
+def test_empty_dimension_counts_as_zero():
+    url = plain_image_url(width="", height=200, image_url=IMAGE_URL)
+    assert url == f"0x200/{IMAGE_URL}"
+    assert plain_image_url(width="", height="", image_url=IMAGE_URL) == IMAGE_URL
+    with pytest.raises(ValueError, match="you must specify width and/or height"):
+        plain_image_url(fit_in=True, width="", image_url=IMAGE_URL)
 
 
 def test_zero_dimension_as_a_digit_string_counts_as_zero():
@@ -682,13 +703,14 @@ def test_integral_values_that_are_not_int():
     url = plain_image_url(
         width=Integer(300),
         crop=((Integer(1), 2), (3, 4)),
+        trim=Integer(15),
         image_url=IMAGE_URL,
     )
-    assert url == f"1x2:3x4/300x0/{IMAGE_URL}"
+    assert url == f"trim:15/1x2:3x4/300x0/{IMAGE_URL}"
 
 
 def test_invalid_dimensions():
-    for width in ("abc", " 300", 300.0, True):
+    for width in ("abc", " 300", "-", "--300", 300.0, True):
         with pytest.raises(ValueError, match="width option must be an integer"):
             plain_image_url(width=width, image_url=IMAGE_URL)
 

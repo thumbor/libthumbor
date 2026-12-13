@@ -245,6 +245,8 @@ def test_generate_options_validates_like_cryptourl():
     assert Url.generate_options(width="0") == ""
     assert Url.generate_options(width=None, height=300) == "0x300"
     assert Url.generate_options(width=-300, horizontal_flip=True) == "300x0"
+    assert Url.generate_options(width="-300", height="") == "-300x0"
+    assert Url.generate_options(trim=15, width=300) == "trim:15/300x0"
 
     with pytest.raises(ValueError, match="smart option must be a boolean"):
         Url.generate_options(smart="maybe")
