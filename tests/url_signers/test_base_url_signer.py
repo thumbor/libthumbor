@@ -39,6 +39,19 @@ class BaseSignerTestCase(TestCase):
 
         signer = TestSigner(security_key="téste")
         assert signer.validate("http://www.test.com+1", "http://www.test.com")
+        assert signer.validate(b"http://www.test.com+1", "http://www.test.com")
+        assert signer.validate("\ud800+1", "\ud800")
+        assert not signer.validate("\ud800+1", "http://www.test.com")
+
+    def test_validate_does_not_coerce_a_signature_of_another_type(self):
+        class TestSigner(BaseUrlSigner):
+            def signature(self, url):
+                return 5
+
+        signer = TestSigner(security_key="téste")
+
+        with pytest.raises(TypeError):
+            signer.validate(bytes(5), "http://www.test.com")
 
     def test_has_abstract_method(self):
         signer = BaseUrlSigner(security_key="téste")
