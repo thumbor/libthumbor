@@ -35,6 +35,8 @@ class Base64HmacSha1UrlSignerTestCase(TestCase):
 
         assert signer.validate(signature, url)
         assert signer.validate(signature.decode("ascii"), url)
+        assert signer.validate(bytearray(signature), url)
+        assert signer.validate(memoryview(signature), url)
 
     def test_validate_rejects_a_wrong_signature(self):
         signer = UrlSigner(security_key="something")
@@ -42,6 +44,13 @@ class Base64HmacSha1UrlSignerTestCase(TestCase):
 
         assert not signer.validate(b"not-the-signature", url)
         assert not signer.validate("not-the-signature", url)
+        assert not signer.validate(memoryview(b"not-the-signature"), url)
+
+    def test_validate_rejects_text_that_cannot_be_encoded(self):
+        signer = UrlSigner(security_key="something")
+        url = "10x11:12x13/-300x-300/center/middle/smart/some/image.jpg"
+
+        assert not signer.validate("\ud800not-the-signature", url)
 
     def test_validate_rejects_a_signature_that_is_not_text_or_bytes(self):
         signer = UrlSigner(security_key="something")

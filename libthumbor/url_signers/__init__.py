@@ -8,9 +8,13 @@
 import hmac
 
 
-def _as_bytes(value: str | bytes | bytearray) -> bytes | bytearray:
+def _as_bytes(value: str | bytes | bytearray | memoryview) -> bytes | bytearray:
     if isinstance(value, str):
-        return value.encode("utf-8")
+        # A lone surrogate cannot be in a signature, so it only has to compare
+        # unequal instead of failing to encode.
+        return value.encode("utf-8", "surrogatepass")
+    if isinstance(value, memoryview):
+        return value.tobytes()
     return value
 
 
@@ -26,7 +30,7 @@ class BaseUrlSigner:
         self.security_key: bytes | bytearray = security_key
 
     def validate(self, actual_signature: object, url: str) -> bool:
-        if not isinstance(actual_signature, (str, bytes, bytearray)):
+        if not isinstance(actual_signature, (str, bytes, bytearray, memoryview)):
             return False
         return hmac.compare_digest(
             _as_bytes(self.signature(url)), _as_bytes(actual_signature)
